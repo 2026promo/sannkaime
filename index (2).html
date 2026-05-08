@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2026 社会連携 年間行事スケジュール</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=BIZ+UDPGothic:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f5f4f0;
+    --surface: #ffffff;
+    --border: #d8d4cc;
+    --header-bg: #1a2744;
+    --header-text: #ffffff;
+    --row-label-bg: #f0ede8;
+    --row-label-text: #333;
+    --accent: #c8a84b;
+    --accent-light: #f7f2e8;
+    --text: #222;
+    --muted: #888;
+    --done: #2e7d32;
+    --todo: #c62828;
+    --check: #e65100;
+    --radius: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Noto Sans JP', 'BIZ UDPGothic', sans-serif; background: var(--bg); color: var(--text); padding: 32px 24px; min-height: 100vh; }
+  header { margin-bottom: 20px; }
+  header h1 { font-size: 1.4rem; font-weight: 700; letter-spacing: 0.08em; color: var(--header-bg); border-left: 4px solid var(--accent); padding-left: 12px; margin-bottom: 4px; }
+  #status-bar { display: flex; align-items: center; gap: 8px; font-size: 0.72rem; color: var(--muted); margin-bottom: 12px; padding: 6px 12px; background: white; border-radius: 20px; border: 1px solid var(--border); width: fit-content; }
+  #status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--done); }
+  .table-wrapper { overflow-x: auto; border-radius: var(--radius); box-shadow: 0 2px 16px rgba(0,0,0,0.08); }
+  table { border-collapse: collapse; min-width: 900px; width: 100%; background: var(--surface); }
+  thead tr.event-row th { background: var(--header-bg); color: var(--header-text); font-size: 0.82rem; font-weight: 700; padding: 12px 10px; text-align: center; letter-spacing: 0.04em; border-right: 1px solid rgba(255,255,255,0.12); white-space: nowrap; }
+  thead tr.event-row th:first-child { background: #111c38; width: 100px; min-width: 90px; }
+  thead tr.date-row td { background: #253461; color: #d4c88a; font-size: 0.75rem; font-weight: 700; text-align: center; padding: 6px 8px; border-right: 1px solid rgba(255,255,255,0.08); }
+  thead tr.date-row td:first-child { background: #1a2744; }
+  thead tr.time-row td { background: #1e2e58; color: rgba(255,255,255,0.65); font-size: 0.68rem; text-align: center; padding: 4px 8px; border-bottom: 2px solid var(--accent); border-right: 1px solid rgba(255,255,255,0.06); }
+  thead tr.time-row td:first-child { background: #1a2744; }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background 0.15s; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr.section-start td { border-top: 2px solid var(--accent); }
+  tbody td.label { background: var(--row-label-bg); color: var(--row-label-text); font-size: 0.75rem; font-weight: 700; padding: 10px 12px; white-space: nowrap; border-right: 2px solid var(--border); letter-spacing: 0.03em; vertical-align: middle; }
+  tbody td { font-size: 0.78rem; padding: 9px 10px; text-align: center; border-right: 1px solid var(--border); vertical-align: middle; line-height: 1.45; }
+  tbody td:last-child { border-right: none; }
+
+  /* 全データセルをクリック可能に */
+  tbody td:not(.label) { cursor: pointer; position: relative; transition: background 0.12s; }
+  tbody td:not(.label):hover { background: var(--accent-light); }
+  tbody td:not(.label):hover::after { content: '✎'; position: absolute; top: 3px; right: 4px; font-size: 0.6rem; color: var(--accent); opacity: 0.8; }
+
+  .cell-inner { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .cell-text { font-size: 0.75rem; color: #444; line-height: 1.4; }
+  .cell-comment {
+    font-size: 0.75rem; color: #444;
+    white-space: pre-wrap; word-break: break-all;
+    text-align: center; line-height: 1.45;
+  }
+
+  .badge { display: inline-block; font-size: 0.7rem; font-weight: 700; padding: 2px 8px; border-radius: 20px; letter-spacing: 0.03em; }
+  .badge-done  { background: #e8f5e9; color: var(--done);  border: 1px solid #a5d6a7; }
+  .badge-todo  { background: #ffebee; color: var(--todo);  border: 1px solid #ef9a9a; }
+  .badge-check { background: #fff3e0; color: var(--check); border: 1px solid #ffcc80; }
+  .badge-dash  { color: var(--muted); }
+
+  /* ポップアップ */
+  #popup-overlay { display: none; position: fixed; inset: 0; z-index: 999; background: rgba(0,0,0,0.12); }
+  #edit-popup {
+    display: none; position: fixed; z-index: 1000;
+    background: white; border: 1px solid var(--border);
+    border-radius: 12px; box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+    padding: 16px; min-width: 230px; max-width: 290px;
+  }
+  #edit-popup h4 { font-size: 0.72rem; color: var(--muted); margin-bottom: 8px; letter-spacing: 0.06em; text-transform: uppercase; }
+  .badge-options { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .badge-btn {
+    cursor: pointer; padding: 4px 10px; border-radius: 20px;
+    font-size: 0.72rem; font-weight: 700; letter-spacing: 0.03em;
+    border: 2px solid transparent; transition: all 0.12s; user-select: none;
+  }
+  .badge-btn:hover { transform: scale(1.08); }
+  .badge-btn.selected { box-shadow: 0 0 0 2px var(--accent); }
+  .badge-btn-done  { background: #e8f5e9; color: var(--done);  border-color: #a5d6a7; }
+  .badge-btn-check { background: #fff3e0; color: var(--check); border-color: #ffcc80; }
+  .badge-btn-todo  { background: #ffebee; color: var(--todo);  border-color: #ef9a9a; }
+  .badge-btn-dash  { background: #f5f5f5; color: var(--muted); border-color: #ddd; }
+  .badge-btn-none  { background: #f0f0f0; color: #aaa; border-color: #e0e0e0; font-size: 0.68rem; }
+  #comment-label { font-size: 0.72rem; color: var(--muted); margin-bottom: 5px; display: block; }
+  #comment-input {
+    width: 100%; border: 1px solid var(--border); border-radius: 6px;
+    padding: 7px 9px; font-size: 0.75rem; font-family: inherit;
+    resize: vertical; min-height: 56px; outline: none;
+    transition: border-color 0.15s; color: var(--text);
+  }
+  #comment-input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(200,168,75,0.15); }
+  .popup-actions { display: flex; gap: 8px; margin-top: 12px; }
+  .btn-save {
+    flex: 1; background: var(--header-bg); color: white; border: none;
+    border-radius: 6px; padding: 8px 0; font-size: 0.78rem; cursor: pointer;
+    font-family: inherit; font-weight: 700; transition: background 0.15s;
+  }
+  .btn-save:hover { background: #253461; }
+  .btn-cancel {
+    background: #f0ede8; color: #555; border: none;
+    border-radius: 6px; padding: 8px 14px; font-size: 0.78rem; cursor: pointer;
+    font-family: inherit; transition: background 0.15s;
+  }
+  .btn-cancel:hover { background: var(--border); }
+
+  #last-updated { font-size: 0.68rem; color: var(--muted); margin-top: 10px; text-align: right; }
+  .legend { display: flex; gap: 16px; margin-top: 16px; font-size: 0.72rem; flex-wrap: wrap; align-items: center; }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .legend-note { margin-left: auto; color: var(--muted); font-size: 0.7rem; }
+  @media print {
+    body { padding: 12px; background: white; }
+    .table-wrapper { box-shadow: none; }
+    #status-bar, .legend-note, #edit-popup, #popup-overlay { display: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>2026 社会連携　年間行事スケジュール</h1>
+</header>
+
+<div id="status-bar">
+  <div id="status-dot"></div>
+  <span id="status-text">ローカル保存モード</span>
+</div>
+
+<div class="table-wrapper">
+<table id="main-table">
+  <thead>
+    <tr class="event-row">
+      <th></th>
+      <th>博多説明会①</th><th>博多説明会②</th><th>前期講義見学会</th><th>OC</th>
+      <th>トップセミナー</th><th>後期講義見学会</th><th>特別選抜入試説明会</th><th>HRセミナー</th>
+    </tr>
+    <tr class="date-row">
+      <td></td>
+      <td>6/7（日）</td><td>7/30（木）</td><td>6月〜7月</td><td>8/29（土）</td>
+      <td>10/4（日）</td><td>11月〜12月</td><td>11/26（木）</td><td>未定</td>
+    </tr>
+    <tr class="time-row">
+      <td></td>
+      <td>16:00–18:10</td><td>19:00–21:10</td><td>—</td><td>13:30–15:40</td>
+      <td>13:00–17:30</td><td>—</td><td>19:00–21:00</td><td>未定</td>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td class="label">会場</td>
+      <td>JR博多シティ10F<br>会議室ABCD</td>
+      <td>JR博多シティ10F<br>会議室ABCD</td>
+      <td>各教室</td>
+      <td>伊都キャンパス<br>イースト2号館教室</td>
+      <td>レソラホール</td><td>各教室</td>
+      <td>JR博多シティ10F<br>会議室C+D</td>
+      <td>未定</td>
+    </tr>
+    <tr>
+      <td class="label">会場予約</td>
+      <td data-badge="済"></td>
+      <td data-badge="済"></td>
+      <td data-badge="ー"></td>
+      <td data-badge="済"></td>
+      <td data-badge="済"></td>
+      <td data-badge="ー"></td>
+      <td data-badge="済"></td>
+      <td data-badge="未"></td>
+    </tr>
+    <tr>
+      <td class="label">フライヤー</td>
+      <td data-badge="ー"></td>
+      <td data-badge="ー"></td>
+      <td data-badge="ー"></td>
+      <td data-badge="ー"></td>
+      <td data-badge="済"></td>
+      <td data-badge="ー"></td>
+      <td data-badge="ー"></td>
+      <td data-badge="ー"></td>
+    </tr>
+    <tr>
+      <td class="label">フライヤー素材</td>
+      <td data-badge="ー"></td>
+      <td data-badge="ー"></td>
+      <td data-badge="ー"></td>
+      <td data-badge="ー"></td>
+      <td data-badge="済"></td>
+      <td data-badge="ー"></td>
+      <td data-badge="ー"></td>
+      <td data-badge="ー"></td>
+    </tr>
+    <tr>
+      <td class="label">告知</td>
+      <td data-badge="済" data-comment="4/17"></td>
+      <td data-comment="前年5/20〜"></td>
+      <td data-comment="前年 教員へ依頼5/15 告知5/28〜"></td>
+      <td data-comment="前年6/4〜"></td>
+      <td data-comment="前年5/16〜 今年度5月末予定"></td>
+      <td data-comment="前年 教員へ依頼9/16 告知10/2〜"></td>
+      <td data-comment="前年10/7〜"></td>
+      <td data-comment="前年11/4〜"></td>
+    </tr>
+    <tr>
+      <td class="label">申込フォーム</td>
+      <td data-comment="Forms"></td>
+      <td data-comment="Forms"></td>
+      <td data-comment="Forms"></td>
+      <td data-comment="Forms"></td>
+      <td data-comment="Forms"></td>
+      <td data-comment="Forms"></td>
+      <td data-comment="Forms"></td>
+      <td data-comment="Forms"></td>
+    </tr>
+    <tr>
+      <td class="label">アンケート</td>
+      <td data-comment="紙"></td>
+      <td data-comment="紙"></td>
+      <td data-badge="ー"></td>
+      <td data-comment="紙"></td>
+      <td data-comment="Forms"></td>
+      <td data-badge="ー"></td>
+      <td data-comment="紙"></td>
+      <td data-comment="紙"></td>
+    </tr>
+    <tr class="section-start">
+      <td class="label">進行</td>
+      <td>—</td><td>—</td><td>教員</td><td>—</td>
+      <td>講師　岡田信一郎 氏</td>
+      <td>教員</td><td>—</td><td>—</td>
+    </tr>
+    <tr>
+      <td class="label">専攻長挨拶</td>
+      <td>目代先生</td><td>目代先生</td><td>—</td><td>目代先生</td><td>—</td><td>—</td><td>—</td><td>—</td>
+    </tr>
+    <tr>
+      <td class="label">QBS説明</td>
+      <td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td>
+    </tr>
+    <tr>
+      <td class="label">模擬講義</td>
+      <td>吉村先生</td><td>吉村先生</td><td>—</td><td>高田先生</td><td>—</td><td>—</td><td>—</td><td>—</td>
+    </tr>
+    <tr>
+      <td class="label">テーマ</td>
+      <td>「企業価値創造とM&amp;A戦略：プライベートエクイティとアクティビスト投資家の視点」</td>
+      <td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td>
+    </tr>
+    <tr>
+      <td class="label">修了生／在校生</td>
+      <td>松尾圭祐 氏(23期)<br>宮脇憲一 氏(23期)<br>久保園遥(24期)</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td>
+    </tr>
+    <tr class="section-start">
+      <td class="label">学務課</td>
+      <td>植木</td><td>植木</td><td>—</td><td>植木</td><td>—</td><td>—</td><td>—</td><td>—</td>
+    </tr>
+    <tr>
+      <td class="label">支援室</td>
+      <td>中尾 椎野 宗</td><td>中尾 宗△</td><td>—</td>
+      <td>中尾 椎野 宗</td><td>中尾 椎野 宗</td>
+      <td>—</td><td>—</td><td>—</td>
+    </tr>
+    <tr>
+      <td class="label">学生会</td>
+      <td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<div class="legend">
+  <span class="legend-item"><span class="badge badge-done">済</span> 完了</span>
+  <span class="legend-item"><span class="badge badge-check">確認</span> 要確認</span>
+  <span class="legend-item"><span class="badge badge-todo">未</span> 未対応</span>
+  <span class="legend-item"><span class="badge badge-dash">ー</span> 対象外</span>
+  <span class="legend-note">✎ セルをクリックしてバッジ・コメントを編集（ブラウザに自動保存）</span>
+</div>
+<div id="last-updated"></div>
+
+<!-- 編集ポップアップ -->
+<div id="popup-overlay" onclick="closePopup()"></div>
+<div id="edit-popup">
+  <h4>ステータス</h4>
+  <div class="badge-options">
+    <span class="badge-btn badge-btn-done"  data-val="済"  onclick="selectBadge(this)">済</span>
+    <span class="badge-btn badge-btn-check" data-val="確認" onclick="selectBadge(this)">確認</span>
+    <span class="badge-btn badge-btn-todo"  data-val="未"  onclick="selectBadge(this)">未</span>
+    <span class="badge-btn badge-btn-dash"  data-val="ー"  onclick="selectBadge(this)">ー</span>
+    <span class="badge-btn badge-btn-none"  data-val=""    onclick="selectBadge(this)">なし</span>
+  </div>
+  <label id="comment-label">💬 コメント</label>
+  <textarea id="comment-input" placeholder="メモを入力… (Enterで保存、Shift+Enterで改行)"></textarea>
+  <div class="popup-actions">
+    <button class="btn-cancel" onclick="closePopup()">キャンセル</button>
+    <button class="btn-save" onclick="saveCell()">保存</button>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'schedule_2026_v2';
+
+function loadSaved() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; } catch(e) { return {}; }
+}
+function persistSaved(data) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+function badgeHtml(val) {
+  const map = {
+    '済':  '<span class="badge badge-done">済</span>',
+    '確認': '<span class="badge badge-check">確認</span>',
+    '未':  '<span class="badge badge-todo">未</span>',
+    'ー':  '<span class="badge badge-dash">ー</span>',
+  };
+  return map[val] || (val ? `<span class="badge badge-dash">${escHtml(val)}</span>` : '');
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function renderCell(td) {
+  const saved = loadSaved();
+  const key = td.dataset.cellid;
+  const entry = saved[key];
+  const defaultBadge = td.dataset.defaultBadge;
+  const defaultComment = td.dataset.defaultComment || '';
+
+  let badge, comment;
+  if (entry) {
+    badge = entry.badge;
+    comment = entry.comment || '';
+  } else if (defaultBadge !== undefined) {
+    badge = defaultBadge;
+    comment = defaultComment;
+  } else {
+    badge = undefined;
+    comment = '';
+  }
+
+  const origText = td.dataset.orig || '';
+  let html = '<div class="cell-inner">';
+  if (badge !== undefined && badge !== null) {
+    if (badge) html += badgeHtml(badge);
+  } else {
+    html += `<span class="cell-text">${origText}</span>`;
+  }
+  if (comment) html += `<span class="cell-comment">${escHtml(comment)}</span>`;
+  html += '</div>';
+  td.innerHTML = html;
+}
+
+function init() {
+  const rows = document.querySelectorAll('#main-table tbody tr');
+  rows.forEach((tr, ri) => {
+    const cells = tr.querySelectorAll('td:not(.label)');
+    cells.forEach((td, ci) => {
+      const id = `R${ri}_C${ci}`;
+      td.dataset.cellid = id;
+      if (td.dataset.badge !== undefined || td.dataset.comment !== undefined) {
+        td.dataset.defaultBadge = td.dataset.badge || '';
+        td.dataset.defaultComment = td.dataset.comment || '';
+      }
+      td.dataset.orig = td.innerHTML.trim();
+      renderCell(td);
+      td.addEventListener('click', () => openPopup(td));
+    });
+  });
+  document.getElementById('last-updated').textContent =
+    '最終更新: ' + new Date().toLocaleString('ja-JP');
+}
+
+let activeTd = null;
+
+function openPopup(td) {
+  activeTd = td;
+  const saved = loadSaved();
+  const entry = saved[td.dataset.cellid];
+  const currentBadge = entry ? entry.badge : (td.dataset.defaultBadge || '');
+  const currentComment = entry ? (entry.comment || '') : (td.dataset.defaultComment || '');
+
+  document.querySelectorAll('.badge-btn').forEach(btn => {
+    btn.classList.toggle('selected', btn.dataset.val === currentBadge);
+  });
+  document.getElementById('comment-input').value = currentComment;
+
+  const popup = document.getElementById('edit-popup');
+  popup.style.display = 'block';
+  document.getElementById('popup-overlay').style.display = 'block';
+
+  // 初期位置
+  const rect = td.getBoundingClientRect();
+  let top = rect.bottom + window.scrollY + 6;
+  let left = rect.left + window.scrollX;
+  popup.style.top = top + 'px';
+  popup.style.left = left + 'px';
+
+  // 描画後に画面外補正
+  requestAnimationFrame(() => {
+    const pw = popup.offsetWidth;
+    const ph = popup.offsetHeight;
+    if (left + pw > window.innerWidth - 8) left = window.innerWidth - pw - 8;
+    if (left < 8) left = 8;
+    if (rect.bottom + ph + 6 > window.innerHeight) {
+      top = rect.top + window.scrollY - ph - 6;
+    }
+    popup.style.top = top + 'px';
+    popup.style.left = left + 'px';
+  });
+
+  setTimeout(() => document.getElementById('comment-input').focus(), 50);
+}
+
+function selectBadge(btn) {
+  document.querySelectorAll('.badge-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+}
+
+function closePopup() {
+  document.getElementById('edit-popup').style.display = 'none';
+  document.getElementById('popup-overlay').style.display = 'none';
+  activeTd = null;
+}
+
+function saveCell() {
+  if (!activeTd) return;
+  const selectedBtn = document.querySelector('.badge-btn.selected');
+  const badge = selectedBtn ? selectedBtn.dataset.val : undefined;
+  const comment = document.getElementById('comment-input').value.trim();
+
+  const saved = loadSaved();
+  saved[activeTd.dataset.cellid] = { badge: badge !== undefined ? badge : '', comment };
+  persistSaved(saved);
+
+  renderCell(activeTd);
+  closePopup();
+
+  document.getElementById('status-text').textContent = '保存済み: ' + new Date().toLocaleTimeString('ja-JP');
+  document.getElementById('last-updated').textContent = '最終更新: ' + new Date().toLocaleString('ja-JP');
+}
+
+document.getElementById('comment-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); saveCell(); }
+  if (e.key === 'Escape') closePopup();
+});
+
+window.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
